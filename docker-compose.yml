@@ -1,0 +1,52 @@
+# Minimal homelab stack. Two services:
+#   - orchestrator: cron + logger + status writer (node)
+#   - report-server: serves the report dashboard over HTTP
+#
+# Add your project's services below the divider. See examples/speedtest/docker-compose.yml
+# for a richer reference (VPN container, sidecar, network_mode tricks).
+
+services:
+
+  orchestrator:
+    build:
+      context: ./orchestrator
+      dockerfile: Dockerfile
+    container_name: orchestrator
+    env_file: .env
+    volumes:
+      - ${NAS_DEPLOY_PATH}/data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - TZ=${TZ:-UTC}
+    networks:
+      - homelab
+    restart: unless-stopped
+
+  report-server:
+    image: nginx:alpine
+    container_name: report-server
+    ports:
+      - "9191:80"
+    volumes:
+      - ${NAS_DEPLOY_PATH}/data/report:/usr/share/nginx/html:ro
+    networks:
+      - homelab
+    restart: unless-stopped
+
+  # ── Project-specific services go below ───────────────────────────────────────
+  # Example placeholder — copy and edit:
+  #
+  # my-service:
+  #   image: alpine
+  #   container_name: my-service
+  #   command: sh -c "while true; do echo hello; sleep 60; done"
+  #   networks:
+  #     - homelab
+  #   restart: unless-stopped
+
+networks:
+  homelab:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/24

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Homelab status</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #0e1116; color: #e6e6e6; margin: 0; padding: 2rem;
+    max-width: 880px; margin-inline: auto;
+  }
+  h1 { margin: 0 0 0.25rem; font-size: 1.6rem; }
+  .sub { color: #8b949e; margin-bottom: 1.5rem; font-size: 0.9rem; }
+  .grid { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.25rem; }
+  .grid .k { color: #8b949e; }
+  .grid .v { font-variant-numeric: tabular-nums; }
+  .healthy { color: #3fb950; }
+  .unhealthy { color: #f85149; }
+  .raw { margin-top: 2rem; }
+  details summary { cursor: pointer; color: #8b949e; }
+  pre {
+    background: #161b22; padding: 1rem; border-radius: 6px;
+    overflow-x: auto; font-size: 0.85rem; line-height: 1.4;
+  }
+  .empty { color: #8b949e; font-style: italic; }
+</style>
+</head>
+<body>
+  <h1>Homelab status</h1>
+  <div class="sub" id="updated">Loading…</div>
+
+  <div class="grid" id="status-grid"></div>
+
+  <div class="raw">
+    <details>
+      <summary>Raw status.json</summary>
+      <pre id="raw"></pre>
+    </details>
+  </div>
+
+<script>
+async function load() {
+  const updatedEl = document.getElementById('updated');
+  const gridEl = document.getElementById('status-grid');
+  const rawEl = document.getElementById('raw');
+
+  try {
+    const res = await fetch('./status.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    updatedEl.textContent = data.timestamp
+      ? `Last updated: ${new Date(data.timestamp).toLocaleString()}`
+      : 'No timestamp in status.json';
+
+    gridEl.innerHTML = '';
+    for (const [key, value] of Object.entries(data)) {
+      const k = document.createElement('div');
+      k.className = 'k';
+      k.textContent = key;
+      const v = document.createElement('div');
+      v.className = 'v';
+      if (key === 'healthy') {
+        v.textContent = value ? '✓ healthy' : '✗ unhealthy';
+        v.classList.add(value ? 'healthy' : 'unhealthy');
+      } else if (typeof value === 'object') {
+        v.textContent = JSON.stringify(value);
+      } else {
+        v.textContent = String(value);
+      }
+      gridEl.appendChild(k);
+      gridEl.appendChild(v);
+    }
+
+    rawEl.textContent = JSON.stringify(data, null, 2);
+  } catch (err) {
+    updatedEl.textContent = 'Could not load status.json';
+    gridEl.innerHTML = `<div class="empty">No status data yet. The orchestrator writes status.json on its hourly heartbeat — check back after the next run, or run <code>./nas-exec.sh node -e "require('./scheduler').writeHeartbeat()"</code>.</div>`;
+    rawEl.textContent = err.message;
+  }
+}
+load();
+</script>
+</body>
+</html>
